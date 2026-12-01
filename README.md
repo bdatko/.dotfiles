@@ -321,8 +321,9 @@ brew pin neovim
    `set -euo pipefail`, blank line), make it executable, and run
    `just check-brew`. `just new-install-script mytool` seeds a simple script
    from shell history (dry run; add `0` to write) via
-   `scripts/dot-local/scripts/brew_install.awk`; it refuses to overwrite
-   hand-maintained scripts.
+   `scripts/dot-local/scripts/brew_install.awk`. `mytool` is an awk regex
+   matched against the whole command, `HISTORY=/path/to/history` overrides
+   `~/.zsh_history`, and hand-maintained scripts are never overwritten.
 
 ## Updating
 

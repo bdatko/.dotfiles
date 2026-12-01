@@ -1,4 +1,5 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
 
 # List available recipes
 [private]
@@ -27,7 +28,12 @@ stow-check:
 # Forward arbitrary flags to stow: just stow-args -- -n -v
 [group('stow')]
 stow-args *ARGS:
-    ./stow-all.py {{ ARGS }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ${1-} == "--" ]]; then
+        shift
+    fi
+    ./stow-all.py "$@"
 
 # ── Verify ────────────────────────────────────────────────────
 
@@ -87,16 +93,17 @@ lint-fix:
 # Show what babo would install
 [group('packages')]
 packages-check:
-    babo install --dry-run --target-dir ~/.local/share/install-scripts/
+    babo install --dry-run --target-dir "${BABO_TARGET_DIR:-$HOME/.local/share/install-scripts/}"
 
 # Install every package script with babo
 [group('packages')]
 packages:
-    babo install --target-dir ~/.local/share/install-scripts/
+    babo install --target-dir "${BABO_TARGET_DIR:-$HOME/.local/share/install-scripts/}"
 
-# Seed install scripts from shell history (usage: just new-install-script PICK [DRY_RUN])
+# Seed an install script from history: just new-install-script REGEX [DRY_RUN]
+# REGEX matches the whole command line; HISTORY overrides ~/.zsh_history.
 [group('packages')]
-new-install-script PICK='' DRY_RUN='1':
+new-install-script PICK DRY_RUN='1':
     #!/usr/bin/env bash
     set -euo pipefail
     history="${HISTORY:-$HOME/.zsh_history}"
@@ -106,7 +113,7 @@ new-install-script PICK='' DRY_RUN='1':
         -e '/^[0-9]+[[:space:]]/!s/^/0 /' "$history" |
         (cd install-scripts/dot-local/share/install-scripts &&
             LC_ALL=C awk -v pick={{ quote(PICK) }} -v dry_run={{ quote(DRY_RUN) }} \
-                -f '{{ justfile_directory() }}/scripts/dot-local/scripts/brew_install.awk')
+                -f {{ quote(justfile_directory() + "/scripts/dot-local/scripts/brew_install.awk") }})
 
 # ── Maintenance ───────────────────────────────────────────────
 
