@@ -41,10 +41,14 @@ def main(argv: list[str] | None = None) -> int:
         "--dry-run", action="store_true", help="pass -n to stow (simulate)"
     )
     args, passthrough = parser.parse_known_args(argv)
+    if passthrough and passthrough[0] == "--":
+        passthrough = passthrough[1:]
 
     stow = shutil.which("stow")
     if stow is None:
-        print("stow-all: GNU Stow not found on PATH (brew install stow)", file=sys.stderr)
+        print(
+            "stow-all: GNU Stow not found on PATH (brew install stow)", file=sys.stderr
+        )
         return 127
 
     try:
@@ -70,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     command.extend(packages)
 
     print("+ " + " ".join(command), file=sys.stderr)
-    return subprocess.run(command, cwd=ROOT).returncode
+    return subprocess.run(command, cwd=ROOT, check=False).returncode
 
 
 if __name__ == "__main__":

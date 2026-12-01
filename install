@@ -32,10 +32,12 @@ fi
 
 eval "$(/opt/homebrew/bin/brew shellenv)"
 brew update
-brew install stow
+# uv is a bootstrap prerequisite: stow-all.py and babo both run on it, so it
+# cannot be provisioned by babo's install scripts.
+brew install stow uv
 
 cat <<'EOF'
 
-Homebrew is ready. Open a new shell, or run:
+Homebrew, stow, and uv are ready. Open a new shell, or run:
   eval "$(/opt/homebrew/bin/brew shellenv)"
 EOF

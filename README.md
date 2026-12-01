@@ -48,7 +48,7 @@ if you want to push:
 git remote set-url origin git@github.com:bdatko/.dotfiles.git
 ```
 
-### 2. Homebrew and Stow
+### 2. Homebrew, Stow, and uv
 
 ```bash
 cd ~/.dotfiles
@@ -57,22 +57,17 @@ cd ~/.dotfiles
 
 `install` downloads Homebrew's upstream installer to a temporary file and runs
 it from disk, appends `brew shellenv` to `~/.zprofile.local` (idempotently),
-and installs `stow`.
+and installs `stow` and `uv`. `uv` is a bootstrap prerequisite because both
+`./stow-all.py` and `babo` run on it, so it cannot be provided by a babo
+install script.
 
-### 3. uv
+### 3. Shell PATH
 
-`uv` is a bootstrap prerequisite: both `./stow-all.py` and `babo` run on it.
-
-First put Homebrew on `PATH` in this shell — open a new terminal, or:
+Put Homebrew on `PATH` in this shell before continuing — open a new terminal,
+or run:
 
 ```bash
 eval "$(/opt/homebrew/bin/brew shellenv)"
-```
-
-Then install uv from Homebrew rather than piping a remote script into a shell:
-
-```bash
-brew install uv
 ```
 
 ### 4. babo
@@ -113,16 +108,36 @@ babo install --target-dir ~/.local/share/install-scripts/ gopls
 ```
 
 Babo runs every executable file in the target directory and skips the rest, so
-adding a script is all that is needed. It also honours
-`BABO_TARGET_DIR`.
+adding a script is all that is needed. It honours `BABO_TARGET_DIR`.
+
+This step also installs `just` (`just.sh`). From here on, `just` is the command
+index described under **Task runner** below.
 
 ### 7. Verify
 
 ```bash
 cd ~/.dotfiles
-./check-brew.py
-uv run tests/tmux.py
+just verify
 ```
+
+That runs the stow dry-run, lint, `check-brew.py`, and the tmux tests.
+
+## Task runner
+
+`just` is installed with the packages in step 6. Run `just` or `just --list`
+to see every recipe and its doc comment; the recipes live in the repository's
+`justfile` (repo tooling, not a stow package). The stable entry points:
+
+| Recipe | What it does |
+| --- | --- |
+| `just bootstrap` | Install Homebrew, stow, and uv (same as `./install`) |
+| `just stow-check` / `just stow` | Simulate / apply stow |
+| `just verify` | Stow dry-run + lint + brew check + tmux tests |
+| `just packages` | Run install scripts with babo |
+| `just update` | Pull + submodule + restow + checks |
+
+The raw commands in the steps above remain the supported path on a machine that
+does not have `just` yet.
 
 ## Download trust model
 
@@ -253,12 +268,17 @@ nonzero on failure.
 ## Checks
 
 ```bash
-./stow-all.py -n -v   # no stow conflicts
-./check-brew.py       # declared packages are installed
-./check-brew.py -v    # also list what each file declares
-./check-brew.py --strict  # also fail on undeclared or unprovisionable packages
-uv run tests/tmux.py  # tmux config
+just verify                # all checks
+just stow-check            # no stow conflicts
+just lint                  # justfile + Python formatting and lint
+just check-brew            # declared packages are installed
+just check-brew-verbose    # also list what each file declares
+just check-brew-strict     # also fail on undeclared or unprovisionable packages
+just test                  # tmux config
 ```
+
+Without `just`, the equivalents are `./stow-all.py -n -v`, `./check-brew.py`,
+and `uv run tests/tmux.py`.
 
 `check-brew.py` compares `brew install` lines in `install-scripts/` and
 `install` against `brew list --formula` and `brew list --cask`. Personal
@@ -295,24 +315,21 @@ brew pin neovim
 1. Create a top-level directory and name files `dot-…` for dotfiles, e.g.
    `mytool/dot-config/mytool/config.toml`.
 2. Add `mytool` to `stow-packages`.
-3. `./stow-all.py -n -v`, then `./stow-all.py`.
+3. `just stow-check`, then `just stow`.
 4. For system packages, add `install-scripts/dot-local/share/install-scripts/mytool.sh`
    with the standard header (`#!/usr/bin/env bash`, blank line,
    `set -euo pipefail`, blank line), make it executable, and run
-   `./check-brew.py`. `scripts/dot-local/scripts/brew_install.awk` can seed
-   simple scripts from shell history; it refuses to overwrite hand-maintained
-   ones.
+   `just check-brew`. `just new-install-script mytool` seeds a simple script
+   from shell history (dry run; add `0` to write) via
+   `scripts/dot-local/scripts/brew_install.awk`; it refuses to overwrite
+   hand-maintained scripts.
 
 ## Updating
 
 ```bash
-cd ~/.dotfiles
-git pull
-git submodule update --init --recursive
-./stow-all.py
-./check-brew.py
-uv run tests/tmux.py
+just update
 ```
 
-If a new install script appeared, run `babo install --target-dir
-~/.local/share/install-scripts/` (or pass its name to install just that one).
+That pulls (fast-forward only), updates submodules, restows, lints, checks brew
+packages, and runs the tmux tests. If a new install script appeared, run
+`just packages` (or pass its name to `babo install` to install just that one).

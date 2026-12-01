@@ -72,9 +72,12 @@ END {
 
         # Process the sorted and unique commands
         while ((cmd | getline sorted_cmd) > 0) {
-            # Get the last field to use as filename
+            # Get the last field to use as filename, stripping any tap prefix
+            # (e.g. dmno-dev/tap/varlock -> varlock.sh).
             n = split(sorted_cmd, fields)
-            outputFile = fields[n] ".sh"
+            name = fields[n]
+            sub(/.*\//, "", name)
+            outputFile = name ".sh"
 
             if (!is_generated(outputFile, sorted_cmd)) {
                 logging("skip hand-maintained: " outputFile)

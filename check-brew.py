@@ -106,7 +106,9 @@ def unavailable(name: str) -> str | None:
             return stripped
 
     leaf = name.rsplit("/", 1)[-1]
-    if re.search(rf"^From: .*/opt/{re.escape(leaf)}/\.brew/", result.stdout, re.M):
+    if re.search(
+        rf"^From: .*/opt/{re.escape(leaf)}/\.brew/", result.stdout, re.MULTILINE
+    ):
         return "removed from every tap (only a keg-local formula remains)"
     return None
 
@@ -122,7 +124,10 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
-        "-v", "--verbose", action="store_true", help="list declared and ignored packages"
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="list declared and ignored packages",
     )
     args = parser.parse_args(argv)
 
@@ -150,9 +155,7 @@ def main(argv: list[str] | None = None) -> int:
         if name not in wanted and not is_ignored(name, patterns)
     )
     ignored_count = sum(
-        1
-        for name in candidates
-        if name not in wanted and is_ignored(name, patterns)
+        1 for name in candidates if name not in wanted and is_ignored(name, patterns)
     )
 
     status2 = "PASS" if not undeclared else "WARN"

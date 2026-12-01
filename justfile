@@ -1,0 +1,126 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# List available recipes
+[private]
+default:
+    @just --list
+
+# ── Bootstrap ─────────────────────────────────────────────────
+
+# Install Homebrew, stow, and uv on a new machine (does not require just)
+[group('bootstrap')]
+bootstrap:
+    ./install
+
+# ── Stow ──────────────────────────────────────────────────────
+
+# Restow every package listed in stow-packages
+[group('stow')]
+stow:
+    ./stow-all.py
+
+# Simulate stow and report conflicts without touching $HOME
+[group('stow')]
+stow-check:
+    ./stow-all.py -n -v
+
+# Forward arbitrary flags to stow: just stow-args -- -n -v
+[group('stow')]
+stow-args *ARGS:
+    ./stow-all.py {{ ARGS }}
+
+# ── Verify ────────────────────────────────────────────────────
+
+# Check that declared brew packages are installed
+[group('verify')]
+check-brew:
+    ./check-brew.py
+
+# Also fail on undeclared or unprovisionable packages
+[group('verify')]
+check-brew-strict:
+    ./check-brew.py --strict
+
+# List declared and ignored packages
+[group('verify')]
+check-brew-verbose:
+    ./check-brew.py -v
+
+# Run the tmux config test suite
+[group('verify')]
+test:
+    uv run tests/tmux.py
+
+# Also compare the running tmux server version
+[group('verify')]
+test-live:
+    uv run tests/tmux.py --live
+
+# Everything CI would run
+[group('verify')]
+verify: lint stow-check check-brew test
+
+# ── Lint ──────────────────────────────────────────────────────
+
+# Format the justfile and Python tooling
+[group('lint')]
+fmt:
+    just --fmt
+    ruff format stow-all.py check-brew.py tests/tmux.py
+
+# Check formatting and lint the Python tooling
+[group('lint')]
+lint:
+    just --fmt --check
+    ruff check stow-all.py check-brew.py tests/tmux.py
+    ruff format --check stow-all.py check-brew.py tests/tmux.py
+
+# Apply safe lint fixes and reformat
+[group('lint')]
+lint-fix:
+    just --fmt
+    ruff check --fix stow-all.py check-brew.py tests/tmux.py
+    ruff format stow-all.py check-brew.py tests/tmux.py
+
+# ── Packages ──────────────────────────────────────────────────
+
+# Show what babo would install
+[group('packages')]
+packages-check:
+    babo install --dry-run --target-dir ~/.local/share/install-scripts/
+
+# Install every package script with babo
+[group('packages')]
+packages:
+    babo install --target-dir ~/.local/share/install-scripts/
+
+# Seed install scripts from shell history (usage: just new-install-script PICK [DRY_RUN])
+[group('packages')]
+new-install-script PICK='' DRY_RUN='1':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    history="${HISTORY:-$HOME/.zsh_history}"
+    # brew_install.awk expects "NUMBER command"; zsh writes ": <start>:<elapsed>;command".
+    # LC_ALL=C: history files can contain non-UTF-8 bytes.
+    LC_ALL=C sed -E -e 's/^: [0-9]+:[0-9]+;/0 /' -e 's/^[[:space:]]+//' \
+        -e '/^[0-9]+[[:space:]]/!s/^/0 /' "$history" |
+        (cd install-scripts/dot-local/share/install-scripts &&
+            LC_ALL=C awk -v pick={{ quote(PICK) }} -v dry_run={{ quote(DRY_RUN) }} \
+                -f '{{ justfile_directory() }}/scripts/dot-local/scripts/brew_install.awk')
+
+# ── Maintenance ───────────────────────────────────────────────
+
+# Pull this repo and update submodules
+[group('maintenance')]
+pull:
+    git pull --ff-only
+    git submodule update --init --recursive
+
+# Update the nvim submodule to upstream HEAD
+[group('maintenance')]
+nvim-update:
+    git submodule update --remote nvim/dot-config/nvim
+
+# Refresh the machine after pulling
+[group('maintenance')]
+update: pull stow lint check-brew test
