@@ -113,7 +113,7 @@ new-install-script PICK DRY_RUN='1':
         -e '/^[0-9]+[[:space:]]/!s/^/0 /' "$history" |
         (cd install-scripts/dot-local/share/install-scripts &&
             LC_ALL=C awk -v pick={{ quote(PICK) }} -v dry_run={{ quote(DRY_RUN) }} \
-                -f {{ quote(justfile_directory() + "/scripts/dot-local/scripts/brew_install.awk") }})
+                -f {{ quote(justfile_directory() + "/brew_install.awk") }})
 
 # ── Maintenance ───────────────────────────────────────────────
 

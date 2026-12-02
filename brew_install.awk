@@ -5,7 +5,8 @@
 # Preferred (normalizes zsh history and writes into the package directory):
 #     just new-install-script REGEX [DRY_RUN]
 #
-# Raw (writes ./<leaf>.sh in the current directory; uses no temp files):
+# Raw (writes ./<leaf>.sh into the current directory, so cd into
+# install-scripts/dot-local/share/install-scripts/ first):
 #     awk -v pick=REGEX -v dry_run=0 -f brew_install.awk [history-file]
 #
 # Input

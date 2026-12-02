@@ -342,9 +342,8 @@ mark a script hand-maintained, and it is skipped. Repeats in history produce a
 single file, and lines from the `history` command itself are ignored.
 
 For the raw `awk -f` interface (input format, `pick` / `dry_run`, filename
-rules), see the usage header in
-`scripts/dot-local/scripts/brew_install.awk` (stowed at
-`~/.local/scripts/brew_install.awk`).
+rules), see the usage header in `brew_install.awk` at the repo root. It is
+repo tooling, not a stow package, so it is not on `PATH`.
 
 ## Updating
 
