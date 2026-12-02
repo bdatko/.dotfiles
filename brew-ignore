@@ -19,6 +19,7 @@ rlwrap
 ruby
 
 # Other personal tools.
+devvmhq/tap/devvm
 groff
 pandoc
 vimtutor-sequel
