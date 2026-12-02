@@ -5,8 +5,8 @@
 # ///
 """Run executable install scripts in a target directory.
 
-Formerly github.com/bdatko/babo; folded into the dotfiles so the runner and
-the scripts it installs are versioned together.
+Formerly the standalone babo project; folded into the dotfiles so the runner
+and the scripts it installs are versioned together.
 """
 
 from __future__ import annotations
@@ -34,7 +34,9 @@ def main(argv: list[str] | None = None) -> int:
 
     install = sub.add_parser("install", help="Install packages for dev-env")
     install.add_argument(
-        "pick", nargs="?", help="regex matched against the script stem"
+        "pick",
+        nargs="?",
+        help="Python regex matched against the script stem (use | for alternation)",
     )
     install.add_argument(
         "--target-dir",
@@ -51,17 +53,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.target_dir is None:
-        parser.error("--target-dir is required (or set BABO_TARGET_DIR)")
+        install.error("--target-dir is required (or set BABO_TARGET_DIR)")
     target = args.target_dir.expanduser()
     if not target.is_dir():
-        parser.error(f"target directory does not exist: {target}")
+        install.error(f"target directory does not exist: {target}")
 
     pattern = None
     if args.pick is not None:
         try:
             pattern = re.compile(args.pick)
         except re.error as exc:
-            parser.error(f"invalid PICK regex: {exc}")
+            install.error(f"invalid PICK regex: {exc}")
 
     prefix = "[DRY_RUN]: " if args.dry_run else ""
     for script in executable_scripts(target):
@@ -78,6 +80,13 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as exc:
             print(f"babo: cannot execute {script}: {exc}", file=sys.stderr)
             return 1
+        if result.returncode < 0:
+            signal_number = -result.returncode
+            print(
+                f"babo: {script} terminated by signal {signal_number}",
+                file=sys.stderr,
+            )
+            return 128 + signal_number
         if result.returncode != 0:
             print(f"babo: {script} exited {result.returncode}", file=sys.stderr)
             return result.returncode

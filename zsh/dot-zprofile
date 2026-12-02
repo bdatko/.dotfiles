@@ -27,3 +27,5 @@ addToPathFront() {
 
 addToPath "/Applications/Visual Studio Code.app/Contents/Resources/app/bin"
 addToPath "$HOME/.local/scripts"
+# uv tool and pipx executables
+addToPath "$HOME/.local/bin"

@@ -89,14 +89,17 @@ cd ~/.dotfiles
 
 Stow links `scripts/` to `~/.local/scripts`, so after step 4 `babo` is on
 `PATH` (open a new shell, or use `~/.local/scripts/babo` directly until then).
+The zsh config also adds `~/.local/bin`, where `uv tool` and pipx put
+executables.
 Install scripts are executed with babo:
 
 ```bash
 babo install --dry-run --target-dir ~/.local/share/install-scripts/
 babo install --target-dir ~/.local/share/install-scripts/
 
-# One package at a time (PICK is a regex on the script name stem):
+# One package at a time (PICK is a Python regex on the script name stem):
 babo install --target-dir ~/.local/share/install-scripts/ gopls
+babo install --target-dir ~/.local/share/install-scripts/ 'gopls|ruff'
 ```
 
 Babo runs every executable file in the target directory and skips the rest, so

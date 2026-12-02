@@ -82,21 +82,21 @@ verify: lint stow-check check-brew test test-babo test-generator
 [group('lint')]
 fmt:
     just --fmt
-    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
 
 # Check formatting and lint the Python tooling
 [group('lint')]
 lint:
     just --fmt --check
-    ruff check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
-    ruff format --check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
+    ruff check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
+    ruff format --check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
 
 # Apply safe lint fixes and reformat
 [group('lint')]
 lint-fix:
     just --fmt
-    ruff check --fix stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
-    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
+    ruff check --fix stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
 
 # ── Packages ──────────────────────────────────────────────────
 

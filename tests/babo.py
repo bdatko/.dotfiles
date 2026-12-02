@@ -17,26 +17,13 @@ import unittest
 from pathlib import Path
 from typing import NamedTuple
 
+from _just import JUSTFILE, recipe_block
+
 ROOT = Path(__file__).resolve().parent.parent
 BABO = ROOT / "scripts/dot-local/scripts/babo"
 README = ROOT / "README.md"
-JUSTFILE = ROOT / "justfile"
 INSTALL = ROOT / "install"
-
-
-def recipe_block(name: str) -> str:
-    """Return a justfile recipe's signature and body, without its doc comment."""
-    lines = JUSTFILE.read_text().splitlines()
-    start = next(
-        i
-        for i, line in enumerate(lines)
-        if line == f"{name}:" or line.startswith(f"{name} ")
-    )
-    for end in range(start + 1, len(lines)):
-        line = lines[end]
-        if line and not line[0].isspace():
-            return "\n".join(lines[start:end])
-    return "\n".join(lines[start:])
+ZPROFILE = ROOT / "zsh/dot-zprofile"
 
 
 class Run(NamedTuple):
@@ -134,6 +121,20 @@ class BaboTest(unittest.TestCase):
                 self.assertIn(f"filtered: {pick} -- ruff.sh", run.stdout)
                 self.assertEqual(self.ran(), [])
 
+    def test_pick_uses_python_regex_alternation(self) -> None:
+        self.make_script("gopls.sh")
+        self.make_script("ruff.sh")
+        self.make_script("fd.sh")
+        run = self.run_babo(
+            "install", "--dry-run", "--target-dir", str(self.dir), "gopls|ruff"
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(len(self.execute_lines(run)), 2)
+        self.assertIn("gopls.sh", run.stdout)
+        self.assertIn("ruff.sh", run.stdout)
+        self.assertIn("filtered: gopls|ruff -- fd.sh", run.stdout)
+        self.assertEqual(self.ran(), [])
+
     def test_real_run_reports_filtered_scripts(self) -> None:
         self.make_script("gopls.sh")
         self.make_script("ruff.sh")
@@ -186,6 +187,7 @@ class BaboTest(unittest.TestCase):
         )
         self.assertEqual(run.returncode, 2)
         self.assertIn("does not exist", run.stderr)
+        self.assertIn("usage: babo install", run.stderr)
 
     def test_invalid_regex_is_an_error(self) -> None:
         self.make_script("a.sh")
@@ -200,6 +202,12 @@ class BaboTest(unittest.TestCase):
         self.assertEqual(run.returncode, 3)
         self.assertEqual([Path(line).name for line in self.ran()], ["a-fail.sh"])
         self.assertIn("exited 3", run.stderr)
+
+    def test_signal_termination_reports_128_plus_signal(self) -> None:
+        self.make_script("term.sh", "kill -TERM $$")
+        run = self.run_babo("install", "--target-dir", str(self.dir))
+        self.assertEqual(run.returncode, 143)
+        self.assertIn("terminated by signal 15", run.stderr)
 
     def test_scripts_run_in_sorted_order(self) -> None:
         self.make_script("b.sh")
@@ -247,7 +255,7 @@ class MigrationTest(unittest.TestCase):
     )
 
     def test_no_external_babo_instructions(self) -> None:
-        for path in (README, JUSTFILE, INSTALL):
+        for path in (README, JUSTFILE, INSTALL, BABO):
             text = path.read_text()
             for stale in self.STALE:
                 with self.subTest(path=path.name, stale=stale):
@@ -257,6 +265,9 @@ class MigrationTest(unittest.TestCase):
         text = README.read_text()
         self.assertIn("scripts/dot-local/scripts/babo", text)
         self.assertIn("~/.local/scripts/babo", text)
+
+    def test_uv_tool_bin_is_on_path(self) -> None:
+        self.assertIn('addToPath "$HOME/.local/bin"', ZPROFILE.read_text())
 
     def test_package_recipes_use_the_repo_copy(self) -> None:
         for name in ("packages-check", "packages"):

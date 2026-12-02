@@ -18,10 +18,11 @@ import unittest
 from pathlib import Path
 from typing import NamedTuple
 
+from _just import JUSTFILE, recipe_block, recipe_doc
+
 ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = ROOT / "brew_install.awk"
 INSTALL_SCRIPTS = ROOT / "install-scripts/dot-local/share/install-scripts"
-JUSTFILE = ROOT / "justfile"
 README = ROOT / "README.md"
 
 HEADER = "#!/usr/bin/env bash\n\nset -euo pipefail\n\n"
@@ -29,29 +30,6 @@ HEADER = "#!/usr/bin/env bash\n\nset -euo pipefail\n\n"
 
 def body(command: str) -> str:
     return f"{HEADER}{command}\n"
-
-
-def recipe_block(name: str, text: str | None = None) -> str:
-    """Return a justfile recipe's signature and body, without its doc comment."""
-    lines = (JUSTFILE.read_text() if text is None else text).splitlines()
-    start = next(i for i, line in enumerate(lines) if line.startswith(f"{name} "))
-    for end in range(start + 1, len(lines)):
-        line = lines[end]
-        if line and not line[0].isspace():
-            return "\n".join(lines[start:end])
-    return "\n".join(lines[start:])
-
-
-def recipe_doc(name: str, text: str | None = None) -> str:
-    """Return the description just --list shows: the last comment above it."""
-    lines = (JUSTFILE.read_text() if text is None else text).splitlines()
-    start = next(i for i, line in enumerate(lines) if line.startswith(f"{name} "))
-    for i in range(start - 1, -1, -1):
-        if lines[i].startswith("#"):
-            return lines[i].lstrip("#").strip()
-        if not lines[i].startswith("["):
-            break
-    return ""
 
 
 class Run(NamedTuple):
