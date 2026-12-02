@@ -23,16 +23,21 @@
 #   -v dry_run=N    0 writes files; absent or any other value only reports.
 #
 # Behaviour
-#   - Lines from the `history` command itself (`history | grep brew install`)
-#     are skipped, so only real installs are seeded.
+#   - Only lines that begin with `brew install` are used, so
+#     `history | grep brew install` and typos that merely mention the phrase
+#     are skipped.
 #   - A trailing `--cask` is moved in front of its argument.
 #   - Each command is written once, even if it appears repeatedly.
+#   - If two commands map to the same script name (`brew install foo` and
+#     `brew install --cask foo`), both are reported and neither is written;
+#     rerun with a REGEX that matches only the command you want.
 #   - Output is `<last-token>.sh` with any tap prefix dropped
 #     (dmno-dev/tap/varlock -> varlock.sh).
 #   - A script is rewritten only if it is missing or is a single command equal
 #     to the generated one. Comments, conditionals, or extra commands mark a
 #     script hand-maintained, and it is skipped.
-#   - Progress goes to stderr; the exit status is 0 unless awk itself fails.
+#   - Progress goes to stderr, one line per command with a repeat count; the
+#     exit status is 0 unless awk itself fails.
 
 function logging(msg) {
     if (dry_run) {
@@ -65,13 +70,21 @@ function is_generated(path, expected,    line, commands, only) {
     return commands == 1 && only == expected
 }
 
+# Report the script name for a command: its last token, minus any tap prefix
+# (e.g. dmno-dev/tap/varlock -> varlock).
+function target_name(cmd,    n, fields, name) {
+    n = split(cmd, fields)
+    name = fields[n]
+    sub(/.*\//, "", name)
+    return name
+}
+
 BEGIN {
     dry_run = (dry_run == 0) ? 0 : 1
     pick = (pick == 0 || !length(pick)) ? -1 : pick
 }
 
-# `history | grep brew install` lines match /brew install/ too; skip them.
-/brew install/ && !/history/ {
+/brew install/ {
     # Remove the command number/timestamp and clean up leading space
     $1=""
     $1=$1
@@ -89,19 +102,39 @@ BEGIN {
         next
     }
 
-    logging("found line: " $0)
+    # Only real installs: `history | grep brew install` and typos like
+    # `home brew install foo` merely contain the phrase.
+    if ($0 !~ /^brew install /) {
+        logging("skip not an install: " $0)
+        next
+    }
 
-    # Keep one entry per command; a history file often repeats installs.
-    pending[$0]++
+    # Remember first-seen order so the report reads like the history file.
+    if (!($0 in seen))
+        order[++nunique] = $0
+    seen[$0]++
 }
 
 END {
-    for (cmd in pending) {
-        # Get the last field to use as filename, stripping any tap prefix
-        # (e.g. dmno-dev/tap/varlock -> varlock.sh).
-        n = split(cmd, fields)
-        name = fields[n]
-        sub(/.*\//, "", name)
+    # Two different commands can claim one script name (brew install foo vs
+    # brew install --cask foo). Report the clash and write neither.
+    for (i = 1; i <= nunique; i++) {
+        cmd = order[i]
+        logging("found line: " cmd (seen[cmd] > 1 ? " (x" seen[cmd] ")" : ""))
+        name = target_name(cmd)
+        if (!(name in owner)) {
+            owner[name] = cmd
+        } else if (owner[name] != cmd) {
+            logging("conflict for " name ".sh: " owner[name] " | " cmd)
+            logging("conflict for " name ".sh: nothing written; rerun with a REGEX that matches only one of them")
+            conflict[name] = 1
+        }
+    }
+
+    for (name in owner) {
+        if (name in conflict)
+            continue
+        cmd = owner[name]
         outputFile = name ".sh"
 
         if (!is_generated(outputFile, cmd)) {

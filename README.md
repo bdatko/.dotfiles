@@ -339,7 +339,9 @@ just new-install-script 'tap/' 1      # preview every tap-qualified install
 Generated files use the standard header and are only rewritten when they are
 missing or contain a single command; comments, conditionals, or extra commands
 mark a script hand-maintained, and it is skipped. Repeats in history produce a
-single file, and lines from the `history` command itself are ignored.
+single file (reported as `(xN)`), and only lines that begin with `brew install`
+are used. If two commands would produce the same script name, both are reported
+and neither is written; rerun with a regex that matches only the one you want.
 
 For the raw `awk -f` interface (input format, `pick` / `dry_run`, filename
 rules), see the usage header in `brew_install.awk` at the repo root. It is
