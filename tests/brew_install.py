@@ -31,25 +31,25 @@ def body(command: str) -> str:
     return f"{HEADER}{command}\n"
 
 
-def recipe_block(name: str) -> str:
+def recipe_block(name: str, text: str | None = None) -> str:
     """Return a justfile recipe's signature and body, without its doc comment."""
-    lines = JUSTFILE.read_text().splitlines()
+    lines = (JUSTFILE.read_text() if text is None else text).splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith(f"{name} "))
     for end in range(start + 1, len(lines)):
         line = lines[end]
-        if line and not line[0].isspace() and not line.startswith("#"):
+        if line and not line[0].isspace():
             return "\n".join(lines[start:end])
     return "\n".join(lines[start:])
 
 
-def recipe_doc(name: str) -> str:
+def recipe_doc(name: str, text: str | None = None) -> str:
     """Return the description just --list shows: the last comment above it."""
-    lines = JUSTFILE.read_text().splitlines()
+    lines = (JUSTFILE.read_text() if text is None else text).splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith(f"{name} "))
     for i in range(start - 1, -1, -1):
         if lines[i].startswith("#"):
             return lines[i].lstrip("#").strip()
-        if lines[i] and not lines[i].startswith("["):
+        if not lines[i].startswith("["):
             break
     return ""
 
@@ -485,6 +485,17 @@ class DocsTest(unittest.TestCase):
 
     def test_recipe_description_points_at_the_header(self) -> None:
         self.assertIn("brew_install.awk", recipe_doc("new-install-script"))
+
+    def test_recipe_doc_requires_adjacency(self) -> None:
+        text = "# docs\n\n[group('x')]\ndemo x:\n    @true\n"
+        self.assertEqual(recipe_doc("demo", text), "")
+
+    def test_recipe_block_stops_at_the_next_top_level_line(self) -> None:
+        text = "demo x:\n    @true\n\n# next\ndemo2 y:\n    @false\n"
+        block = recipe_block("demo", text)
+        self.assertIn("@true", block)
+        self.assertNotIn("# next", block)
+        self.assertNotIn("demo2", block)
 
     def test_readme_points_at_the_header(self) -> None:
         self.assertIn("usage header in `brew_install.awk`", README.read_text())
