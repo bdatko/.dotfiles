@@ -20,7 +20,6 @@ ruby
 
 # Other personal tools.
 groff
-miller
 pandoc
 vimtutor-sequel
 yt-dlp

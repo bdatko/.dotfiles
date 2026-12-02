@@ -272,8 +272,9 @@ repo. `skills/` folds into a single symlink, so adding a skill needs no restow;
 editing one after stowing dirties this working tree by design, the same caveat
 as `~/.gitconfig`.
 
-`opencode.jsonc` wires up the miller MCP server (`mlr mcp`). The `opencode`
-binary itself is deliberately not provisioned (see `brew-ignore`).
+`opencode.jsonc` wires up the miller MCP server (`mlr mcp`); miller is
+provisioned by `install-scripts/…/miller.sh`. The `opencode` binary itself is
+deliberately not provisioned (see `brew-ignore`).
 
 ## Checks
 
