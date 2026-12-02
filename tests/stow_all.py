@@ -146,6 +146,10 @@ class StowAllTest(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
     def test_default_root_is_this_repository(self) -> None:
+        # Doubles as a manifest-validity canary: a stow-packages entry
+        # whose directory does not exist yet makes the script exit 1
+        # here, mirroring `just stow-check`. That is the manifest's
+        # problem, not this test's.
         run = self.run_all()
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(len(self.calls()), 1)

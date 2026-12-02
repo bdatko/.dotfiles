@@ -206,7 +206,9 @@ just hooks   # git config core.hooksPath <repo>/githooks
 ```
 
 The setting is repo-local (`.git/config`). It is never `--global`, which
-would hijack the hooks of every repository on the machine.
+would hijack the hooks of every repository on the machine. Until the
+wiring runs, `just test-hygiene` reports `hook-wiring == WARN` (never a
+FAIL, so a pre-bootstrap clone still passes).
 
 ## Git credentials (OAuth)
 

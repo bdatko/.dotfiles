@@ -7,10 +7,13 @@
 
 Every check is an invariant of the naming convention, not of file content:
 
-== hygiene/tracked-local ==     no path matching ``*.local`` is in the index
+== hygiene/tracked-local ==     no ``*.local`` component is in the index
 == hygiene/gitignore-pattern == the ``*.local`` ignore rule still exists
 == hygiene/ignore-probe ==     git actually ignores a fresh ``*.local`` path
 == hygiene/hook-exec-bit ==    githooks/pre-commit is tracked as executable
+== hygiene/hook-wiring ==       git runs hooks from githooks/ (WARN before
+                               wiring; never a FAIL, so a pre-bootstrap
+                               clone still passes)
 
 The failure modes this guards against -- a forced ``git add -f`` and a
 broken ignore rule -- produce no git error at all; they only surface in a
@@ -41,6 +44,11 @@ def emit(name: str, ok: bool, detail: str = "") -> bool:
     return ok
 
 
+def warn(name: str, detail: str = "") -> None:
+    suffix = f" ({detail})" if detail else ""
+    print(f"== hygiene/{name} == WARN{suffix}")
+
+
 def git(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args], capture_output=True, text=True, check=False, cwd=ROOT
@@ -49,14 +57,25 @@ def git(*args: str) -> subprocess.CompletedProcess[str]:
 
 def check_tracked_local() -> None:
     tracked = [line for line in git("ls-files").stdout.splitlines() if line]
-    offenders = [path for path in tracked if path.endswith(".local")]
+    owners: dict[str, bool] = {}
+    for path in tracked:
+        parts = path.split("/")
+        for i, part in enumerate(parts):
+            if part.endswith(".local"):
+                # A *.local name ignores everything beneath it, so a
+                # forced add of a directory must fail like a forced add
+                # of a file; flag the owning component, not each file.
+                owner = "/".join(parts[: i + 1])
+                owners[owner] = i == len(parts) - 1
+                break
     emit(
         "tracked-local",
-        not offenders,
-        f"{len(tracked)} paths" if not offenders else f"{len(offenders)} tracked",
+        not owners,
+        f"{len(tracked)} paths" if not owners else f"{len(owners)} tracked",
     )
-    for path in offenders:
-        print(f"   tracked: {path}  (git rm --cached -- {path})")
+    for owner, is_file in sorted(owners.items()):
+        recurse = "" if is_file else " -r"
+        print(f"   tracked: {owner}  (git rm{recurse} --cached -- {owner})")
 
 
 def check_gitignore_pattern() -> None:
@@ -81,11 +100,26 @@ def check_hook_exec_bit() -> None:
     emit("hook-exec-bit", mode == "100755", mode or "untracked")
 
 
+def check_hook_wiring() -> None:
+    configured = git("config", "--local", "core.hooksPath").stdout.strip()
+    if not configured:
+        warn("hook-wiring", "core.hooksPath is unset; run: just hooks")
+        return
+    configured_path = Path(configured)
+    if not configured_path.is_absolute():
+        configured_path = ROOT / configured_path
+    if configured_path.resolve() == (ROOT / "githooks").resolve():
+        emit("hook-wiring", True, configured)
+    else:
+        warn("hook-wiring", f"core.hooksPath is {configured}, not githooks/")
+
+
 def main() -> int:
     check_tracked_local()
     check_gitignore_pattern()
     check_ignore_probe()
     check_hook_exec_bit()
+    check_hook_wiring()
     if failures:
         print(f"hygiene: {', '.join(failures)}", file=sys.stderr)
         return 1

@@ -38,11 +38,13 @@ brew update
 brew install stow uv
 
 # Point git at the tracked hooks (githooks/). Repo-local, never --global
-# (which would hijack hooks in every repository on the machine). Guarded so
-# a non-repo copy of these files still installs.
+# (which would hijack hooks in every repository on the machine). The repo
+# is resolved from this script's own location, so running install from
+# inside another work tree cannot write that repo's config. Guarded so a
+# non-repo copy of these files still installs.
 if command -v git >/dev/null 2>&1 &&
-	git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-	git config core.hooksPath "$(git rev-parse --show-toplevel)/githooks"
+	repo=$(cd "$(dirname "$0")" && git rev-parse --show-toplevel 2>/dev/null); then
+	git -C "$repo" config core.hooksPath "$repo/githooks"
 fi
 
 cat <<'EOF'
