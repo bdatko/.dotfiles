@@ -17,7 +17,10 @@ import unittest
 from pathlib import Path
 from typing import NamedTuple
 
-from _just import JUSTFILE, recipe_block
+try:  # script invocation (uv run tests/babo.py): tests/ is sys.path[0]
+    from _just import JUSTFILE, recipe_block
+except ImportError:  # module invocation (python -m unittest tests.babo)
+    from tests._just import JUSTFILE, recipe_block
 
 ROOT = Path(__file__).resolve().parent.parent
 BABO = ROOT / "scripts/dot-local/scripts/babo"

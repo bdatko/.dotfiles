@@ -18,7 +18,10 @@ import unittest
 from pathlib import Path
 from typing import NamedTuple
 
-from _just import JUSTFILE, recipe_block, recipe_doc
+try:  # script invocation (uv run tests/brew_install.py): tests/ is sys.path[0]
+    from _just import JUSTFILE, recipe_block, recipe_doc
+except ImportError:  # module invocation (python -m unittest tests.brew_install)
+    from tests._just import JUSTFILE, recipe_block, recipe_doc
 
 ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = ROOT / "brew_install.awk"
