@@ -62,9 +62,14 @@ test:
 test-live:
     uv run tests/tmux.py --live
 
+# Run the install-script generator tests
+[group('verify')]
+test-generator:
+    uv run tests/brew_install.py -v
+
 # Everything CI would run
 [group('verify')]
-verify: lint stow-check check-brew test
+verify: lint stow-check check-brew test test-generator
 
 # ── Lint ──────────────────────────────────────────────────────
 
@@ -72,21 +77,21 @@ verify: lint stow-check check-brew test
 [group('lint')]
 fmt:
     just --fmt
-    ruff format stow-all.py check-brew.py tests/tmux.py
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
 
 # Check formatting and lint the Python tooling
 [group('lint')]
 lint:
     just --fmt --check
-    ruff check stow-all.py check-brew.py tests/tmux.py
-    ruff format --check stow-all.py check-brew.py tests/tmux.py
+    ruff check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
+    ruff format --check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
 
 # Apply safe lint fixes and reformat
 [group('lint')]
 lint-fix:
     just --fmt
-    ruff check --fix stow-all.py check-brew.py tests/tmux.py
-    ruff format stow-all.py check-brew.py tests/tmux.py
+    ruff check --fix stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
 
 # ── Packages ──────────────────────────────────────────────────
 

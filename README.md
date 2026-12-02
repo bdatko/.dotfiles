@@ -120,7 +120,8 @@ cd ~/.dotfiles
 just verify
 ```
 
-That runs the stow dry-run, lint, `check-brew.py`, and the tmux tests.
+That runs the stow dry-run, lint, `check-brew.py`, the tmux tests, and the
+install-script generator tests.
 
 ## Task runner
 
@@ -132,7 +133,7 @@ to see every recipe and its doc comment; the recipes live in the repository's
 | --- | --- |
 | `just bootstrap` | Install Homebrew, stow, and uv (same as `./install`) |
 | `just stow-check` / `just stow` | Simulate / apply stow |
-| `just verify` | Stow dry-run + lint + brew check + tmux tests |
+| `just verify` | Stow dry-run + lint + brew check + tmux and generator tests |
 | `just packages` | Run install scripts with babo |
 | `just update` | Pull + submodule + restow + checks |
 
