@@ -10,9 +10,7 @@ JUSTFILE = ROOT / "justfile"
 
 def _start(name: str, lines: list[str]) -> int:
     return next(
-        i
-        for i, line in enumerate(lines)
-        if line == f"{name}:" or line.startswith(f"{name} ")
+        i for i, line in enumerate(lines) if line.startswith((f"{name}:", f"{name} "))
     )
 
 

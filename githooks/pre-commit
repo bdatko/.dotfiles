@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Pre-commit gate: run the hygiene suite so a *.local path (or a broken
+# ignore rule) fails the commit, not a later push. The suite is the same
+# one `just verify` runs; see tests/hygiene.py.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+uv run tests/hygiene.py

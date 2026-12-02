@@ -25,7 +25,9 @@ Exit status:
   2  brew could not be queried
 
 Packages installed for personal reasons can be listed in ``brew-ignore``
-(one per line, fnmatch globs supported).
+(one per line, fnmatch globs supported). Machine- or employer-specific
+packages belong in the untracked ``brew-ignore.local`` instead, which is
+read in addition and never enters this repository's history.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-IGNORE_FILE = ROOT / "brew-ignore"
+IGNORE_FILES = (ROOT / "brew-ignore", ROOT / "brew-ignore.local")
 INSTALL_RE = re.compile(r"brew\s+install\s+([^&|;\n\r]+)")
 AVAILABILITY_MARKER = "check-brew: allow-unavailable"
 
@@ -78,13 +80,14 @@ def declared() -> dict[str, Path]:
 
 
 def ignored() -> list[str]:
-    if not IGNORE_FILE.exists():
-        return []
     patterns: list[str] = []
-    for raw in IGNORE_FILE.read_text(encoding="utf-8").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if line:
-            patterns.append(line)
+    for path in IGNORE_FILES:
+        if not path.exists():
+            continue
+        for raw in path.read_text(encoding="utf-8").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if line:
+                patterns.append(line)
     return patterns
 
 

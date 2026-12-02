@@ -13,6 +13,11 @@ default:
 bootstrap:
     ./install
 
+# Point git at the tracked hooks directory (repo-local; idempotent)
+[group('bootstrap')]
+hooks:
+    git config core.hooksPath {{ quote(justfile_directory() + "/githooks") }}
+
 # ── Stow ──────────────────────────────────────────────────────
 
 # Restow every package listed in stow-packages
@@ -72,9 +77,19 @@ test-generator:
 test-babo:
     uv run tests/babo.py -v
 
+# Run the *.local convention guard (also run by the pre-commit hook)
+[group('verify')]
+test-hygiene:
+    uv run tests/hygiene.py
+
+# Run the stow-all contract tests
+[group('verify')]
+test-stow:
+    uv run tests/stow_all.py
+
 # Everything CI would run
 [group('verify')]
-verify: lint stow-check check-brew test test-babo test-generator
+verify: lint stow-check check-brew test test-babo test-generator test-hygiene test-stow
 
 # ── Lint ──────────────────────────────────────────────────────
 
@@ -82,21 +97,21 @@ verify: lint stow-check check-brew test test-babo test-generator
 [group('lint')]
 fmt:
     just --fmt
-    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo tests/hygiene.py tests/stow_all.py
 
 # Check formatting and lint the Python tooling
 [group('lint')]
 lint:
     just --fmt --check
-    ruff check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
-    ruff format --check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
+    ruff check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo tests/hygiene.py tests/stow_all.py
+    ruff format --check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo tests/hygiene.py tests/stow_all.py
 
 # Apply safe lint fixes and reformat
 [group('lint')]
 lint-fix:
     just --fmt
-    ruff check --fix stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
-    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo
+    ruff check --fix stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo tests/hygiene.py tests/stow_all.py
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py tests/_just.py scripts/dot-local/scripts/babo tests/hygiene.py tests/stow_all.py
 
 # ── Packages ──────────────────────────────────────────────────
 

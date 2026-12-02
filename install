@@ -37,6 +37,14 @@ brew update
 # install script.
 brew install stow uv
 
+# Point git at the tracked hooks (githooks/). Repo-local, never --global
+# (which would hijack hooks in every repository on the machine). Guarded so
+# a non-repo copy of these files still installs.
+if command -v git >/dev/null 2>&1 &&
+	git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+	git config core.hooksPath "$(git rev-parse --show-toplevel)/githooks"
+fi
+
 cat <<'EOF'
 
 Homebrew, stow, and uv are ready. Open a new shell, or run:

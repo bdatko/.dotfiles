@@ -84,7 +84,9 @@ cd ~/.dotfiles
 
 `./stow-all.py` runs `stow -R --dotfiles` for every package in
 `stow-packages`; extra flags are forwarded to Stow (`--dry-run` is sugar for
-`-n`).
+`-n`). `--root DIR` restows a different stow directory's own
+`stow-packages` manifest (default: this repository), so a machine-local
+stow tree kept outside this repository can reuse the same runner.
 
 ### 5. Packages
 
@@ -129,7 +131,7 @@ to see every recipe and its doc comment; the recipes live in the repository's
 | --- | --- |
 | `just bootstrap` | Install Homebrew, stow, and uv (same as `./install`) |
 | `just stow-check` / `just stow` | Simulate / apply stow |
-| `just verify` | Stow dry-run + lint + brew check + tmux, babo, and generator tests |
+| `just verify` | Stow dry-run + lint + brew check + tmux, babo, generator, hygiene, and stow-all tests |
 | `just packages` | Run install scripts with babo |
 | `just update` | Pull + submodule + restow + checks |
 
@@ -167,6 +169,17 @@ hand on each machine. The README deliberately does not include their contents.
 | `~/.gitconfig-personal` | identity and overrides for `~/personal/` and `~/.dotfiles/` |
 | `~/.gitconfig-work` | identity and overrides for `~/work/` |
 | `~/.zprofile.local` | machine-only login-shell setup (secret env, brew shellenv) |
+| `~/.dotfiles/brew-ignore.local` | machine-specific brew packages ignored by `check-brew.py`, in addition to `brew-ignore` |
+
+Machine- or employer-specific packages, install scripts, and stow packages
+belong outside this repository entirely, in a tree this repo never
+references. `./stow-all.py --root DIR` exists so such a sibling tree can
+reuse this runner with its own `stow-packages`; `brew-ignore.local` is the
+only place machine-specific *names* may appear inside this tree.
+
+`git clean -xfd` in this repository would delete untracked `*.local` files
+(such as `brew-ignore.local`); pair it with `-e '*.local'` if you ever need
+both.
 
 `~/.gitconfig.local` is not just a backup. The tracked config sets
 `user.useConfigOnly = true`, so git refuses to guess an identity. Repos outside
@@ -179,6 +192,21 @@ Precedence:
 2. `[includeIf]` blocks in `~/.gitconfig` override it inside `~/personal/`,
    `~/work/`, and `~/.dotfiles/`.
 3. Everything else keeps the fallback.
+
+## Pre-commit hook
+
+`githooks/pre-commit` runs the hygiene suite at commit time, so a forced
+`git add -f anything.local` — or a broken `*.local` ignore rule — fails
+the commit instead of surfacing in a public push. `./install` wires git to
+the directory on a new machine; on an existing clone one recipe does the
+same:
+
+```bash
+just hooks   # git config core.hooksPath <repo>/githooks
+```
+
+The setting is repo-local (`.git/config`). It is never `--global`, which
+would hijack the hooks of every repository on the machine.
 
 ## Git credentials (OAuth)
 
@@ -286,15 +314,19 @@ just check-brew            # declared packages are installed
 just check-brew-verbose    # also list what each file declares
 just check-brew-strict     # also fail on undeclared or unprovisionable packages
 just test                  # tmux config
+just test-hygiene          # the *.local convention holds (also run pre-commit)
+just test-stow             # stow-all.py contract tests
 ```
 
 Without `just`, the equivalents are `./stow-all.py -n -v`, `./check-brew.py`,
-and `uv run tests/tmux.py`.
+`uv run tests/tmux.py`, and `uv run tests/hygiene.py`.
 
 `check-brew.py` compares `brew install` lines in `install-scripts/` and
 `install` against `brew list --formula` and `brew list --cask`. Personal
 packages that should not be provisioned are listed in `brew-ignore` (fnmatch
-globs work). It also warns when a declared package cannot be installed on a
+globs work); machine- or employer-specific ones go in the untracked
+`brew-ignore.local`, which is read in addition and never enters this
+repository's history. It also warns when a declared package cannot be installed on a
 fresh machine — disabled or deprecated, or removed from every tap and left as
 a keg-local formula. `--strict` turns that warning into a failure. A script
 that intentionally installs such a package out-of-band can opt out with
