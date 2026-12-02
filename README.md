@@ -15,6 +15,7 @@ A Stow **package** is a top-level directory. Dot-prefixed names are written
 | `git` | `~/.config/git` | global gitignore |
 | `gitconfig` | `~/.gitconfig` | shared git config (identity comes from `~/.gitconfig.local`) |
 | `install-scripts` | `~/.local/share/install-scripts` | one script per package, run by `babo` (stowed by `scripts`) |
+| `opencode` | `~/.config/opencode` | skills, global `AGENTS.md`, miller MCP config |
 | `scripts` | `~/.local/scripts` | small shell utilities and `babo`, the install-script runner |
 | `tmux` | `~/.config/tmux` | tmux config |
 | `zsh` | `~/.zshrc`, `~/.zprofile` | zsh config |
@@ -260,6 +261,19 @@ uv run tests/tmux.py -o features -o idempotence
 
 Output is one `== <check> == PASS|FAIL` line per check; the exit status is
 nonzero on failure.
+
+## OpenCode
+
+The `opencode` package stows the hand-authored config — `skills/`, `AGENTS.md`,
+and `opencode.jsonc` — into `~/.config/opencode/`. That directory stays a real
+directory: `service.json` (a credential) and the npm artifacts opencode writes
+there (`node_modules`, `package*.json`) are machine-local and never enter this
+repo. `skills/` folds into a single symlink, so adding a skill needs no restow;
+editing one after stowing dirties this working tree by design, the same caveat
+as `~/.gitconfig`.
+
+`opencode.jsonc` wires up the miller MCP server (`mlr mcp`). The `opencode`
+binary itself is deliberately not provisioned (see `brew-ignore`).
 
 ## Checks
 
