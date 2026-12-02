@@ -319,11 +319,32 @@ brew pin neovim
 4. For system packages, add `install-scripts/dot-local/share/install-scripts/mytool.sh`
    with the standard header (`#!/usr/bin/env bash`, blank line,
    `set -euo pipefail`, blank line), make it executable, and run
-   `just check-brew`. `just new-install-script mytool` seeds a simple script
-   from shell history (dry run; add `0` to write) via
-   `scripts/dot-local/scripts/brew_install.awk`. `mytool` is an awk regex
-   matched against the whole command, `HISTORY=/path/to/history` overrides
-   `~/.zsh_history`, and hand-maintained scripts are never overwritten.
+   `just check-brew`. See **Seeding install scripts** to generate a stub from
+   shell history.
+
+## Seeding install scripts
+
+`just new-install-script` turns matching `brew install` commands from shell
+history into `install-scripts/` stubs. It is a dry run by default; pass `0` as
+the second argument to write. The first argument is an awk regex matched
+against the whole command, and `HISTORY=/path/to/history` overrides
+`~/.zsh_history`.
+
+```bash
+just new-install-script fd            # show what would be written
+just new-install-script fd 0          # write fd.sh
+just new-install-script 'tap/' 1      # preview every tap-qualified install
+```
+
+Generated files use the standard header and are only rewritten when they are
+missing or contain a single command; comments, conditionals, or extra commands
+mark a script hand-maintained, and it is skipped. Repeats in history produce a
+single file, and lines from the `history` command itself are ignored.
+
+For the raw `awk -f` interface (input format, `pick` / `dry_run`, filename
+rules), see the usage header in
+`scripts/dot-local/scripts/brew_install.awk` (stowed at
+`~/.local/scripts/brew_install.awk`).
 
 ## Updating
 
