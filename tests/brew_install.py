@@ -10,6 +10,7 @@ the ``just new-install-script`` cases are dry runs.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,12 +21,37 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = ROOT / "brew_install.awk"
 INSTALL_SCRIPTS = ROOT / "install-scripts/dot-local/share/install-scripts"
+JUSTFILE = ROOT / "justfile"
+README = ROOT / "README.md"
 
 HEADER = "#!/usr/bin/env bash\n\nset -euo pipefail\n\n"
 
 
 def body(command: str) -> str:
     return f"{HEADER}{command}\n"
+
+
+def recipe_block(name: str) -> str:
+    """Return a justfile recipe's signature and body, without its doc comment."""
+    lines = JUSTFILE.read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"{name} "))
+    for end in range(start + 1, len(lines)):
+        line = lines[end]
+        if line and not line[0].isspace() and not line.startswith("#"):
+            return "\n".join(lines[start:end])
+    return "\n".join(lines[start:])
+
+
+def recipe_doc(name: str) -> str:
+    """Return the description just --list shows: the last comment above it."""
+    lines = JUSTFILE.read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"{name} "))
+    for i in range(start - 1, -1, -1):
+        if lines[i].startswith("#"):
+            return lines[i].lstrip("#").strip()
+        if lines[i] and not lines[i].startswith("["):
+            break
+    return ""
 
 
 class Run(NamedTuple):
@@ -442,6 +468,47 @@ class GeneratorTest(unittest.TestCase):
         )
 
 
+class DocsTest(unittest.TestCase):
+    """Keep the recipe and README pointing at the awk header, the one spec."""
+
+    def test_recipe_passes_exactly_the_documented_options(self) -> None:
+        header = GENERATOR.read_text().split("function ", 1)[0]
+        documented = set(re.findall(r"^#\s+-v (\w+)=", header, re.MULTILINE))
+        passed = set(re.findall(r"-v (\w+)=", recipe_block("new-install-script")))
+        self.assertEqual(documented, {"pick", "dry_run"})
+        self.assertEqual(passed, documented)
+
+    def test_no_stale_regex_claim(self) -> None:
+        for path in (GENERATOR, JUSTFILE, README):
+            with self.subTest(path.name):
+                self.assertNotIn("whole command line", path.read_text())
+
+    def test_recipe_description_points_at_the_header(self) -> None:
+        self.assertIn("brew_install.awk", recipe_doc("new-install-script"))
+
+    def test_readme_points_at_the_header(self) -> None:
+        self.assertIn("usage header in `brew_install.awk`", README.read_text())
+
+    @unittest.skipUnless(shutil.which("just"), "just not installed")
+    def test_list_shows_the_pointer(self) -> None:
+        result = subprocess.run(
+            [shutil.which("just") or "just", "--list"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "NO_COLOR": "1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = next(
+            line
+            for line in result.stdout.splitlines()
+            if line.strip().startswith("new-install-script")
+        )
+        self.assertIn("brew_install.awk", line)
+        self.assertNotIn("whole command line", line)
+
+
 @unittest.skipUnless(shutil.which("just"), "just not installed")
 class JustRecipeTest(unittest.TestCase):
     maxDiff = None
@@ -492,6 +559,19 @@ class JustRecipeTest(unittest.TestCase):
         self.assertEqual(
             self.found(result),
             ["[DRY_RUN]: found line: brew install git-credential-oauth"],
+        )
+
+    def test_pick_matches_a_wrapper_through_the_recipe(self) -> None:
+        result = self.run_recipe("^sudo brew install zzz-demo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.found(result),
+            [
+                (
+                    "[DRY_RUN]: found line: brew install zzz-demo"
+                    " (from: sudo brew install zzz-demo)"
+                )
+            ],
         )
 
     def test_regex_quoting(self) -> None:

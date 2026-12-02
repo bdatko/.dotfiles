@@ -15,8 +15,8 @@
 #   `: <epoch>:<elapsed>;command`, so normalize it first:
 #     LC_ALL=C sed -E -e 's/^: [0-9]+:[0-9]+;/0 /' \
 #         -e 's/^[[:space:]]+//' -e '/^[0-9]+[[:space:]]/!s/^/0 /' ~/.zsh_history
-#   Feed bare `brew install` lines; chained commands are copied verbatim and
-#   named after their last token.
+#   Feed bare `brew install` lines; chained commands without `sudo` are copied
+#   verbatim and named after their last token (see Behaviour).
 #
 # Options (-v assignments)
 #   -v pick=REGEX   awk regex matched against the command before wrappers are

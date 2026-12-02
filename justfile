@@ -105,12 +105,12 @@ packages-check:
 packages:
     babo install --target-dir "${BABO_TARGET_DIR:-$HOME/.local/share/install-scripts/}"
 
-# Seed an install script from history: just new-install-script REGEX [DRY_RUN]
-# REGEX matches the whole command line; HISTORY overrides ~/.zsh_history.
+# Seed an install script from history (see brew_install.awk's usage header)
 [group('packages')]
 new-install-script PICK DRY_RUN='1':
     #!/usr/bin/env bash
     set -euo pipefail
+    # HISTORY overrides ~/.zsh_history.
     history="${HISTORY:-$HOME/.zsh_history}"
     # brew_install.awk expects "NUMBER command"; zsh writes ": <start>:<elapsed>;command".
     # LC_ALL=C: history files can contain non-UTF-8 bytes.
