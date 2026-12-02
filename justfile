@@ -67,9 +67,14 @@ test-live:
 test-generator:
     uv run tests/brew_install.py -v
 
+# Run the babo installer tests
+[group('verify')]
+test-babo:
+    uv run tests/babo.py -v
+
 # Everything CI would run
 [group('verify')]
-verify: lint stow-check check-brew test test-generator
+verify: lint stow-check check-brew test test-babo test-generator
 
 # ── Lint ──────────────────────────────────────────────────────
 
@@ -77,33 +82,33 @@ verify: lint stow-check check-brew test test-generator
 [group('lint')]
 fmt:
     just --fmt
-    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
 
 # Check formatting and lint the Python tooling
 [group('lint')]
 lint:
     just --fmt --check
-    ruff check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
-    ruff format --check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
+    ruff check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
+    ruff format --check stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
 
 # Apply safe lint fixes and reformat
 [group('lint')]
 lint-fix:
     just --fmt
-    ruff check --fix stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
-    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py
+    ruff check --fix stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
+    ruff format stow-all.py check-brew.py tests/tmux.py tests/brew_install.py tests/babo.py scripts/dot-local/scripts/babo
 
 # ── Packages ──────────────────────────────────────────────────
 
 # Show what babo would install
 [group('packages')]
 packages-check:
-    babo install --dry-run --target-dir "${BABO_TARGET_DIR:-$HOME/.local/share/install-scripts/}"
+    ./scripts/dot-local/scripts/babo install --dry-run --target-dir "${BABO_TARGET_DIR:-$HOME/.local/share/install-scripts/}"
 
 # Install every package script with babo
 [group('packages')]
 packages:
-    babo install --target-dir "${BABO_TARGET_DIR:-$HOME/.local/share/install-scripts/}"
+    ./scripts/dot-local/scripts/babo install --target-dir "${BABO_TARGET_DIR:-$HOME/.local/share/install-scripts/}"
 
 # Seed an install script from history (see brew_install.awk's usage header)
 [group('packages')]

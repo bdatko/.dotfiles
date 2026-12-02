@@ -32,8 +32,9 @@ fi
 
 eval "$(/opt/homebrew/bin/brew shellenv)"
 brew update
-# uv is a bootstrap prerequisite: stow-all.py and babo both run on it, so it
-# cannot be provisioned by babo's install scripts.
+# uv is a bootstrap prerequisite: stow-all.py, check-brew.py, the tests, and
+# the stowed babo script all run on it, so it cannot be provisioned by an
+# install script.
 brew install stow uv
 
 cat <<'EOF'

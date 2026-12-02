@@ -14,8 +14,8 @@ A Stow **package** is a top-level directory. Dot-prefixed names are written
 | `alacritty` | `~/.config/alacritty` | terminal config |
 | `git` | `~/.config/git` | global gitignore |
 | `gitconfig` | `~/.gitconfig` | shared git config (identity comes from `~/.gitconfig.local`) |
-| `install-scripts` | `~/.local/share/install-scripts` | one script per package, run by [babo](https://github.com/bdatko/babo) |
-| `scripts` | `~/.local/scripts` | small shell utilities |
+| `install-scripts` | `~/.local/share/install-scripts` | one script per package, run by `babo` (stowed by `scripts`) |
+| `scripts` | `~/.local/scripts` | small shell utilities and `babo`, the install-script runner |
 | `tmux` | `~/.config/tmux` | tmux config |
 | `zsh` | `~/.zshrc`, `~/.zprofile` | zsh config |
 
@@ -57,9 +57,9 @@ cd ~/.dotfiles
 
 `install` downloads Homebrew's upstream installer to a temporary file and runs
 it from disk, appends `brew shellenv` to `~/.zprofile.local` (idempotently),
-and installs `stow` and `uv`. `uv` is a bootstrap prerequisite because both
-`./stow-all.py` and `babo` run on it, so it cannot be provided by a babo
-install script.
+and installs `stow` and `uv`. `uv` is a bootstrap prerequisite because
+`./stow-all.py`, `check-brew.py`, the tests, and the stowed `babo` script all
+run on it, so it cannot be provisioned by an install script.
 
 ### 3. Shell PATH
 
@@ -70,17 +70,7 @@ or run:
 eval "$(/opt/homebrew/bin/brew shellenv)"
 ```
 
-### 4. babo
-
-```bash
-uv tool install git+https://github.com/bdatko/babo.git
-uv tool update-shell
-```
-
-Run `uv tool update-shell` **before** stowing `zsh`. It edits shell rc files,
-and `~/.zshrc` is a Stow symlink, so running it later dirties this repo.
-
-### 5. Stow
+### 4. Stow
 
 ```bash
 # Stow refuses to overwrite a real ~/.zprofile.
@@ -95,8 +85,10 @@ cd ~/.dotfiles
 `stow-packages`; extra flags are forwarded to Stow (`--dry-run` is sugar for
 `-n`).
 
-### 6. Packages
+### 5. Packages
 
+Stow links `scripts/` to `~/.local/scripts`, so after step 4 `babo` is on
+`PATH` (open a new shell, or use `~/.local/scripts/babo` directly until then).
 Install scripts are executed with babo:
 
 ```bash
@@ -113,19 +105,19 @@ adding a script is all that is needed. It honours `BABO_TARGET_DIR`.
 This step also installs `just` (`just.sh`). From here on, `just` is the command
 index described under **Task runner** below.
 
-### 7. Verify
+### 6. Verify
 
 ```bash
 cd ~/.dotfiles
 just verify
 ```
 
-That runs the stow dry-run, lint, `check-brew.py`, the tmux tests, and the
-install-script generator tests.
+That runs the stow dry-run, lint, `check-brew.py`, the tmux tests, the babo
+installer tests, and the install-script generator tests.
 
 ## Task runner
 
-`just` is installed with the packages in step 6. Run `just` or `just --list`
+`just` is installed with the packages in step 5. Run `just` or `just --list`
 to see every recipe and its doc comment; the recipes live in the repository's
 `justfile` (repo tooling, not a stow package). The stable entry points:
 
@@ -133,7 +125,7 @@ to see every recipe and its doc comment; the recipes live in the repository's
 | --- | --- |
 | `just bootstrap` | Install Homebrew, stow, and uv (same as `./install`) |
 | `just stow-check` / `just stow` | Simulate / apply stow |
-| `just verify` | Stow dry-run + lint + brew check + tmux and generator tests |
+| `just verify` | Stow dry-run + lint + brew check + tmux, babo, and generator tests |
 | `just packages` | Run install scripts with babo |
 | `just update` | Pull + submodule + restow + checks |
 
@@ -320,8 +312,9 @@ brew pin neovim
 4. For system packages, add `install-scripts/dot-local/share/install-scripts/mytool.sh`
    with the standard header (`#!/usr/bin/env bash`, blank line,
    `set -euo pipefail`, blank line), make it executable, and run
-   `just check-brew`. See **Seeding install scripts** to generate a stub from
-   shell history.
+   `just check-brew`. The runner is `scripts/dot-local/scripts/babo` (stowed
+   as `~/.local/scripts/babo`). See **Seeding install scripts** to generate a
+   stub from shell history.
 
 ## Seeding install scripts
 

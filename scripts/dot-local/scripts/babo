@@ -1,0 +1,89 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""Run executable install scripts in a target directory.
+
+Formerly github.com/bdatko/babo; folded into the dotfiles so the runner and
+the scripts it installs are versioned together.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+VERSION = "0.2.0"
+
+
+def executable_scripts(target: Path) -> list[Path]:
+    return sorted(
+        path for path in target.iterdir() if path.is_file() and os.access(path, os.X_OK)
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="babo")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    install = sub.add_parser("install", help="Install packages for dev-env")
+    install.add_argument(
+        "pick", nargs="?", help="regex matched against the script stem"
+    )
+    install.add_argument(
+        "--target-dir",
+        type=Path,
+        default=os.environ.get("BABO_TARGET_DIR") or None,
+        help="directory containing executable install scripts (env: BABO_TARGET_DIR)",
+    )
+    install.add_argument("--dry-run", action="store_true", help="show what would run")
+
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        parser.print_help()
+        return 0
+    args = parser.parse_args(argv)
+
+    if args.target_dir is None:
+        parser.error("--target-dir is required (or set BABO_TARGET_DIR)")
+    target = args.target_dir.expanduser()
+    if not target.is_dir():
+        parser.error(f"target directory does not exist: {target}")
+
+    pattern = None
+    if args.pick is not None:
+        try:
+            pattern = re.compile(args.pick)
+        except re.error as exc:
+            parser.error(f"invalid PICK regex: {exc}")
+
+    prefix = "[DRY_RUN]: " if args.dry_run else ""
+    for script in executable_scripts(target):
+        if pattern is not None and pattern.search(script.stem) is None:
+            print(f"{prefix}filtered: {args.pick} -- {script.name}")
+            continue
+
+        print(f"{prefix}execute: {script}")
+        if args.dry_run:
+            continue
+
+        try:
+            result = subprocess.run([str(script.absolute())], check=False)
+        except OSError as exc:
+            print(f"babo: cannot execute {script}: {exc}", file=sys.stderr)
+            return 1
+        if result.returncode != 0:
+            print(f"babo: {script} exited {result.returncode}", file=sys.stderr)
+            return result.returncode
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
