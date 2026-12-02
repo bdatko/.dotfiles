@@ -25,19 +25,22 @@
 # Behaviour
 #   - Only lines that begin with `brew install` are used, so
 #     `history | grep brew install` and typos that merely mention the phrase
-#     are skipped.
+#     are skipped. Leading `sudo`, `command`, `env`, and `NAME=value`
+#     assignments are stripped first, so `sudo brew install foo` seeds the
+#     bare `brew install foo`.
 #   - A trailing `--cask` is moved in front of its argument.
 #   - Each command is written once, even if it appears repeatedly.
-#   - If two commands map to the same script name (`brew install foo` and
-#     `brew install --cask foo`), both are reported and neither is written;
-#     rerun with a REGEX that matches only the command you want.
+#   - If two or more commands map to one script name (`brew install foo` and
+#     `brew install --cask foo`), all of them are reported and nothing is
+#     written; rerun with a REGEX that matches only the command you want.
 #   - Output is `<last-token>.sh` with any tap prefix dropped
 #     (dmno-dev/tap/varlock -> varlock.sh).
 #   - A script is rewritten only if it is missing or is a single command equal
 #     to the generated one. Comments, conditionals, or extra commands mark a
 #     script hand-maintained, and it is skipped.
-#   - Progress goes to stderr, one line per command with a repeat count; the
-#     exit status is 0 unless awk itself fails.
+#   - Progress goes to stderr: one line per unique command (repeats shown as
+#     `(xN)`), then one line per conflicting script name; the exit status is 0
+#     unless awk itself fails.
 
 function logging(msg) {
     if (dry_run) {
@@ -79,8 +82,30 @@ function target_name(cmd,    n, fields, name) {
     return name
 }
 
+# Report whether a word is a wrapper that can precede the real command.
+function is_prefix(word) {
+    return word == "sudo" || word == "command" || word == "env" ||
+        word ~ /^[A-Za-z_][A-Za-z0-9_]*=/
+}
+
+# Drop leading wrappers and assignments so the script body is the bare install
+# command. Unknown wrappers stay in place and are rejected by the caller.
+function strip_prefix(cmd,    n, fields, i, j, out) {
+    n = split(cmd, fields)
+    i = 1
+    while (i <= n && is_prefix(fields[i]))
+        i++
+    if (i > n)
+        return cmd
+    out = fields[i]
+    for (j = i + 1; j <= n; j++)
+        out = out " " fields[j]
+    return out
+}
+
 BEGIN {
-    dry_run = (dry_run == 0) ? 0 : 1
+    # Only the literal "0" writes; an absent or empty dry_run reports.
+    dry_run = (dry_run == "0") ? 0 : 1
     pick = (pick == 0 || !length(pick)) ? -1 : pick
 }
 
@@ -98,6 +123,11 @@ BEGIN {
         $NF=swap
     }
 
+    # Drop `sudo`/`env`/`command` wrappers and leading assignments, so the
+    # script body is the bare install command.
+    orig = $0
+    $0 = strip_prefix($0)
+
     if (pick != -1 && $0 !~ pick) {
         next
     }
@@ -105,7 +135,7 @@ BEGIN {
     # Only real installs: `history | grep brew install` and typos like
     # `home brew install foo` merely contain the phrase.
     if ($0 !~ /^brew install /) {
-        logging("skip not an install: " $0)
+        logging("skip not an install: " orig)
         next
     }
 
@@ -116,26 +146,33 @@ BEGIN {
 }
 
 END {
-    # Two different commands can claim one script name (brew install foo vs
-    # brew install --cask foo). Report the clash and write neither.
+    # Group commands by script name, keeping first-seen order for the report.
     for (i = 1; i <= nunique; i++) {
         cmd = order[i]
         logging("found line: " cmd (seen[cmd] > 1 ? " (x" seen[cmd] ")" : ""))
         name = target_name(cmd)
-        if (!(name in owner)) {
-            owner[name] = cmd
-        } else if (owner[name] != cmd) {
-            logging("conflict for " name ".sh: " owner[name] " | " cmd)
-            logging("conflict for " name ".sh: nothing written; rerun with a REGEX that matches only one of them")
-            conflict[name] = 1
-        }
+        if (!(name in ncmd))
+            nameorder[++nnames] = name
+        ncmd[name]++
+        candidate[name, ncmd[name]] = cmd
     }
 
-    for (name in owner) {
-        if (name in conflict)
-            continue
-        cmd = owner[name]
+    for (j = 1; j <= nnames; j++) {
+        name = nameorder[j]
         outputFile = name ".sh"
+
+        # Two different commands can claim one script name (brew install foo
+        # vs brew install --cask foo). Report every candidate, write none.
+        if (ncmd[name] > 1) {
+            clash = candidate[name, 1]
+            for (k = 2; k <= ncmd[name]; k++)
+                clash = clash " | " candidate[name, k]
+            logging("conflict for " outputFile ": " clash)
+            logging("conflict for " outputFile ": nothing written; rerun with a REGEX that matches only one of them")
+            continue
+        }
+
+        cmd = candidate[name, 1]
 
         if (!is_generated(outputFile, cmd)) {
             logging("skip hand-maintained: " outputFile)
