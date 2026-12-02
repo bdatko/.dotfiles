@@ -19,7 +19,8 @@
 #   named after their last token.
 #
 # Options (-v assignments)
-#   -v pick=REGEX   awk regex matched against the command; empty or 0 = all.
+#   -v pick=REGEX   awk regex matched against the command before wrappers are
+#                   stripped; empty or 0 = all.
 #   -v dry_run=N    0 writes files; absent or any other value only reports.
 #
 # Behaviour
@@ -28,6 +29,9 @@
 #     are skipped. Leading `sudo`, `command`, `env`, and `NAME=value`
 #     assignments are stripped first, so `sudo brew install foo` seeds the
 #     bare `brew install foo`.
+#   - A wrapper still present later in the line (`brew install a && sudo brew
+#     install b`) is rejected: a seeded script runs unattended and cannot
+#     prompt for a password.
 #   - A trailing `--cask` is moved in front of its argument.
 #   - Each command is written once, even if it appears repeatedly.
 #   - If two or more commands map to one script name (`brew install foo` and
@@ -38,9 +42,10 @@
 #   - A script is rewritten only if it is missing or is a single command equal
 #     to the generated one. Comments, conditionals, or extra commands mark a
 #     script hand-maintained, and it is skipped.
-#   - Progress goes to stderr: one line per unique command (repeats shown as
-#     `(xN)`), then one line per conflicting script name; the exit status is 0
-#     unless awk itself fails.
+#   - Progress goes to stderr: one line per unique command, with repeats shown
+#     as `(xN)` and, when the first occurrence had wrappers, the original line
+#     as `from:`; then one line per conflicting script name; the exit status is
+#     0 unless awk itself fails.
 
 function logging(msg) {
     if (dry_run) {
@@ -123,25 +128,35 @@ BEGIN {
         $NF=swap
     }
 
+    # Keep the command before wrappers are stripped, for pick and the report.
+    raw = $0
+
     # Drop `sudo`/`env`/`command` wrappers and leading assignments, so the
     # script body is the bare install command.
-    orig = $0
     $0 = strip_prefix($0)
 
-    if (pick != -1 && $0 !~ pick) {
+    if (pick != -1 && raw !~ pick) {
+        next
+    }
+
+    # A seeded script runs unattended, so a later sudo cannot prompt.
+    if ($0 ~ /(^|[;&|])[[:space:]]*sudo[[:space:]]/) {
+        logging("skip sudo in command: " raw)
         next
     }
 
     # Only real installs: `history | grep brew install` and typos like
     # `home brew install foo` merely contain the phrase.
     if ($0 !~ /^brew install /) {
-        logging("skip not an install: " orig)
+        logging("skip not an install: " raw)
         next
     }
 
     # Remember first-seen order so the report reads like the history file.
-    if (!($0 in seen))
+    if (!($0 in seen)) {
         order[++nunique] = $0
+        firstraw[$0] = raw
+    }
     seen[$0]++
 }
 
@@ -149,7 +164,10 @@ END {
     # Group commands by script name, keeping first-seen order for the report.
     for (i = 1; i <= nunique; i++) {
         cmd = order[i]
-        logging("found line: " cmd (seen[cmd] > 1 ? " (x" seen[cmd] ")" : ""))
+        detail = seen[cmd] > 1 ? "x" seen[cmd] : ""
+        if (firstraw[cmd] != cmd)
+            detail = detail (detail == "" ? "" : ", ") "from: " firstraw[cmd]
+        logging("found line: " cmd (detail == "" ? "" : " (" detail ")"))
         name = target_name(cmd)
         if (!(name in ncmd))
             nameorder[++nnames] = name

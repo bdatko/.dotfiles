@@ -327,8 +327,8 @@ brew pin neovim
 `just new-install-script` turns matching `brew install` commands from shell
 history into `install-scripts/` stubs. It is a dry run by default; pass `0` as
 the second argument to write. The first argument is an awk regex matched
-against the whole command, and `HISTORY=/path/to/history` overrides
-`~/.zsh_history`.
+against the command before wrappers are stripped, and
+`HISTORY=/path/to/history` overrides `~/.zsh_history`.
 
 ```bash
 just new-install-script fd            # show what would be written
@@ -339,11 +339,13 @@ just new-install-script 'tap/' 1      # preview every tap-qualified install
 Generated files use the standard header and are only rewritten when they are
 missing or contain a single command; comments, conditionals, or extra commands
 mark a script hand-maintained, and it is skipped. Repeats in history produce a
-single file (reported as `(xN)`), and only lines that begin with `brew install`
+single file (reported as `(xN)`, with the original line as `from:` when the
+first occurrence had wrappers), and only lines that begin with `brew install`
 are used, after leading `sudo`, `command`, `env`, and `NAME=value` assignments
-are stripped. If two or more commands would produce the same script name, all
-are reported and none is written; rerun with a regex that matches only the one
-you want.
+are stripped. A command that still contains `sudo` later in the line is skipped,
+since scripts run unattended. If two or more commands would produce the same
+script name, all are reported and none is written; rerun with a regex that
+matches only the one you want.
 
 For the raw `awk -f` interface (input format, `pick` / `dry_run`, filename
 rules), see the usage header in `brew_install.awk` at the repo root. It is
