@@ -17,6 +17,7 @@ A Stow **package** is a top-level directory. Dot-prefixed names are written
 | `install-scripts` | `~/.local/share/install-scripts` | one script per package, run by `babo` (stowed by `scripts`) |
 | `opencode` | `~/.config/opencode` | skills, global `AGENTS.md`, miller MCP config |
 | `scripts` | `~/.local/scripts` | small shell utilities and `babo`, the install-script runner |
+| `starship` | `~/.config/starship.toml` | prompt tuning (nodejs segment off, longer command timeout) |
 | `tmux` | `~/.config/tmux` | tmux config |
 | `zsh` | `~/.zshrc`, `~/.zprofile` | zsh config |
 

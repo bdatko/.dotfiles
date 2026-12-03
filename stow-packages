@@ -9,6 +9,7 @@ gitconfig
 install-scripts
 opencode
 scripts
+starship
 tmux
 zsh
 

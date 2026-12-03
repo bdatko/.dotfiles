@@ -1,0 +1,13 @@
+# Global budget (ms) for the external commands starship runs per prompt
+# redraw. Stock 500 ms is occasionally blown under load (brew, tests,
+# builds), printing
+# "[WARN] - (starship::utils): Executing command ... timed out."
+# The python segment earns its keep — it shows the active venv/version in
+# Python projects — so it gets headroom instead of the axe.
+command_timeout = 2000
+
+# The nodejs segment, by contrast, is dev context this setup never needs:
+# node is present only as a tool runtime, not for JS development, and its
+# `node --version` spawn on every prompt redraw was the loudest offender.
+[nodejs]
+disabled = true
