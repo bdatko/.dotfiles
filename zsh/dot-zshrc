@@ -31,3 +31,5 @@ export HATCH_ENV_TYPE_VIRTUAL_UV_PATH="$HOME/.local/bin/uv"
 
 source "$(brew --prefix fzf)/shell/key-bindings.zsh"
 
+export EDITOR="nvim"
+
